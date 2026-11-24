@@ -153,6 +153,7 @@ class LicenseController(
         val options = licensing.licenseManager
             .createCapabilityRequestOptions()
             .apply {
+                /** get what has already been borrowed by CMAPI */
                 setIncremental(true)
             }
 
@@ -162,12 +163,10 @@ class LicenseController(
         Comm.getHttpInstance(urlManager.server(clsid)).sendBinaryMessage(request)
     }
 
+    @GetMapping("/version")
+    fun getLicense(): Any = withLicensing("test") { licensing ->
 
-    @GetMapping("/server/{clsid}/hostid/{hostid}")
-    fun getLicense(
-        @PathVariable clsid: String,
-        @PathVariable hostid: String): Any = withLicensing(hostid) { licensing ->
-
+        /** test FNE version... */
         licensing.version
     }
 
