@@ -159,9 +159,7 @@ class LicenseController(
         val request = licensing.licenseManager
             .generateCapabilityRequest(options)
 
-        Comm
-            .getHttpInstance(urlManager.server(clsid))
-            .sendBinaryMessage(request)
+        Comm.getHttpInstance(urlManager.server(clsid)).sendBinaryMessage(request)
     }
 
 
