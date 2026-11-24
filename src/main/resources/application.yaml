@@ -1,0 +1,40 @@
+spring:
+  application:
+    name: thingworx-connected-mode-service
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+  main:
+    banner-mode: "off"
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,mappings,shutdown
+  endpoint:
+    shutdown:
+      enabled: true
+
+server:
+  shutdown: graceful
+  port: 19090
+
+application:
+  producer: flex1879-uat
+  entitlement-order-service: v10/EntitlementOrderService
+  manage-device-service: v10/ManageDeviceService
+  soap-action: "#POST"
+  access-token: rna_1d532555e9e08188072902dcbe3c860e5f4f67337158
+  server-jwt: eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlcyI6IlJPTEVfQ0FQQUJJTElUWSIsImV4cCI6MTg5ODcxMzQ0Miwic3ViIjoiQXV0aG9yaXphdGlvbiJ9.x5XU3wKYpufYmlSDtJfpZLroxMSAzgBB0TY3vUCRIoNGk5CfyK-I4-MYm76iWkBNfy8lLRV87xj-8ww55BT6rlV2pLQYJAINKLsB7uT0oMAOPVesxWOX43IwwC36koD5nDvNn-FXVnpVsP_F9qWpOYaRXpkBP9ZB7XZ-yElgSJuP4KjSa1cy3ZR748hQCzEEZbR2wyv606krFuKb8_1dtuVknhTYro7pqILNP6f3rcX90fR07HffUEv1jfhqlx8U-Mr3qon_qu6u26WIs_6NYFTZBOwx1ndfUqcPMbIARubxC3iC2FZ1AYMeHx0f_tmPzqqzm7-i2_ab8qaSNENAtA
+
+logging:
+  level:
+    root: INFO
+    revenera.gcs: TRACE
+  pattern:
+    console: >
+      %clr(%d{yyyy-MM-dd HH:mm:ss.SSS}){blue} 
+      %clr(%-5level){green} 
+      %clr([%thread]){cyan} 
+      %clr(%logger{48}.%M:%line){magenta}
+      - %msg%n
