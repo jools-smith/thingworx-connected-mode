@@ -12,26 +12,6 @@ import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.*
 import org.springframework.web.client.RestClient
-import org.springframework.web.client.RestClientResponseException
-
-@RestControllerAdvice
-class GlobalExceptionHandler {
-
-    @ExceptionHandler(RestClientResponseException::class)
-    fun handleRestClientException(
-        ex: RestClientResponseException
-    ): ResponseEntity<String> {
-
-        return ResponseEntity
-            .status(ex.statusCode)
-            .headers { headers ->
-                ex.responseHeaders?.contentType?.let {
-                    headers.contentType = it
-                }
-            }
-            .body(ex.responseBodyAsString)
-    }
-}
 
 @RestController
 @RequestMapping("/thingworx")
