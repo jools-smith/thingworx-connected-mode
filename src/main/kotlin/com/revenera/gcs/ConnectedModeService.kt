@@ -16,12 +16,12 @@ class ConnectedModeService {
 
 	@PostConstruct
 	fun postConstruct() {
-		logger.info("Starting up Spring RestServiceApplication")
+		logger.info("Starting ${ConnectedModeService::class.java}")
 	}
 
 	@PreDestroy
 	fun preDestroy() {
-		logger.info("Shutting down Spring RestServiceApplication")
+		logger.info("Stopping ${ConnectedModeService::class.java}")
 	}
 
 	@Scheduled(cron = "0 * * * * *")

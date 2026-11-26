@@ -4,11 +4,7 @@ import IdentityClient
 import com.flexnet.licensing.client.ILicensing
 import com.flexnet.licensing.client.LicensingFactory
 import com.flexnet.lm.net.Comm
-import com.revenera.gcs.controllers.model.ActivationRequest
-import com.revenera.gcs.controllers.model.HostId
-import com.revenera.gcs.controllers.model.LicenseFeature
-import com.revenera.gcs.controllers.model.PreviewRequest
-import com.revenera.gcs.controllers.model.PreviewResponse
+import com.revenera.gcs.controllers.model.*
 import jakarta.annotation.PostConstruct
 import jakarta.annotation.PreDestroy
 import org.slf4j.LoggerFactory
@@ -16,12 +12,34 @@ import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.*
 import org.springframework.web.client.RestClient
+import org.springframework.web.client.RestClientResponseException
+
+@RestControllerAdvice
+class GlobalExceptionHandler {
+
+    @ExceptionHandler(RestClientResponseException::class)
+    fun handleRestClientException(
+        ex: RestClientResponseException
+    ): ResponseEntity<String> {
+
+        return ResponseEntity
+            .status(ex.statusCode)
+            .headers { headers ->
+                ex.responseHeaders?.contentType?.let {
+                    headers.contentType = it
+                }
+            }
+            .body(ex.responseBodyAsString)
+    }
+}
 
 @RestController
 @RequestMapping("/thingworx")
 class LicenseController(
     val properties: ApplicationProperties) {
     private val logger = LoggerFactory.getLogger(LicenseController::class.java)
+
+    private var authorization: ClsAuthorizationResponse = ClsAuthorizationResponse.MIN
 
     private val soapClient = SoapClient(
         properties.soapAction,
@@ -62,8 +80,67 @@ class LicenseController(
             .body(response.body)
     }
 
+    private fun authorizeServer(clsid: String) {
+        if (authorization.hasExpired()) {
+
+            val payload = ClsAuthorizationRequest(
+                user = properties.serverUsername,
+                password = properties.serverPassword
+            )
+
+            val client = RestClient.create(urlManager.cmapi(clsid))
+
+            val response = client.post()
+                .uri { builder ->
+                    builder
+                        .path("/authorize")
+                        .build()
+                }
+                .contentType(MediaType.APPLICATION_JSON)
+                .accept(MediaType.APPLICATION_JSON)
+                .body(payload)
+                .retrieve()
+                .toEntity(ClsAuthorizationResponse::class.java)
+
+            logger.info("Status: {}", response.statusCode)
+
+            authorization = response.body!!
+        }
+    }
+
+    @GetMapping("/server/{clsid}/features")
+    fun getFeatures(@PathVariable clsid: String): ResponseEntity<Any> {
+
+        authorizeServer(clsid)
+
+        val payload = ClsAuthorizationRequest(
+            user = properties.serverUsername,
+            password = properties.serverPassword
+        )
+
+        val client = RestClient.create(urlManager.cmapi(clsid))
+
+        val response = client.get()
+            .uri { builder ->
+                builder
+                    .path("/features")
+                    .queryParam("includeEntitlementInfo", true)
+                    .queryParam("includeSlices", true)
+                    .build()
+            }
+            .header("Authorization", "Bearer ${authorization.token}")
+            .accept(MediaType.APPLICATION_JSON)
+            .retrieve()
+            .toEntity(Any::class.java)
+
+        return ResponseEntity
+            .ok()
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(response.body)
+    }
+
     @GetMapping("/server/{clsid}/hostid/{hostid}")
-    fun getFeatures(@PathVariable clsid: String, @PathVariable hostid: String): Any {
+    fun previewFeatures(@PathVariable clsid: String, @PathVariable hostid: String): Any {
 
         val payload = PreviewRequest(
             hostId = HostId(

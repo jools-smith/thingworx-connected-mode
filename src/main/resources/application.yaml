@@ -20,6 +20,8 @@ server:
   port: 19090
 
 application:
+  server-username: producer
+  server-password: Flex4All!
   producer: flex1879-uat
   entitlement-order-service: v10/EntitlementOrderService
   manage-device-service: v10/ManageDeviceService
