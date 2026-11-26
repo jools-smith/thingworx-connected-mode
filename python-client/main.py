@@ -45,7 +45,7 @@ def get_features(client:Client, server_id:str, host_id:str) -> list[dict[str, st
     return payload
 
 
-def run(client:Client, account_id:str):
+def run_test(client:Client, account_id:str):
     host_id = "-".join(
         str(uuid.uuid4()).replace("-", "")[i:i + 4]
             for i in range(0, 32, 4)
@@ -96,7 +96,7 @@ if __name__ == '__main__':
     with ThreadPoolExecutor(max_workers=thread_count) as executor:
 
         futures = [
-            executor.submit(run, client, account_id)
+            executor.submit(run_test, client, account_id)
             for _ in range(test_count)
         ]
 
