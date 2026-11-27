@@ -4,6 +4,7 @@ import IdentityClient
 import com.flexnet.licensing.client.ILicensing
 import com.flexnet.licensing.client.LicensingFactory
 import com.flexnet.lm.net.Comm
+import com.revenera.gcs.ApplicationProperties
 import com.revenera.gcs.controllers.model.*
 import jakarta.annotation.PostConstruct
 import jakarta.annotation.PreDestroy
@@ -12,11 +13,13 @@ import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.*
 import org.springframework.web.client.RestClient
+import java.time.Instant
 
 @RestController
 @RequestMapping("/thingworx")
 class LicenseController(
-    val properties: ApplicationProperties) {
+    private val properties: ApplicationProperties,
+    private val keyManager: KeyManager) {
     private val logger = LoggerFactory.getLogger(LicenseController::class.java)
 
     private var authorization: ClsAuthorizationResponse = ClsAuthorizationResponse.MIN
@@ -132,7 +135,8 @@ class LicenseController(
 
         val response = client.post()
             .uri("/preview_request")
-            .header("Authorization", "Bearer ${properties.serverJwt}")
+//            .header("Authorization", "Bearer ${properties.serverJwt}")
+            .header("Authorization", "Bearer ${keyManager.getJwtText()}")
             .contentType(MediaType.APPLICATION_JSON)
             .accept(MediaType.APPLICATION_JSON)
             .body(payload)
@@ -168,7 +172,8 @@ class LicenseController(
 
         val response = client.post()
             .uri("/access_request")
-            .header("Authorization", "Bearer ${properties.serverJwt}")
+//            .header("Authorization", "Bearer ${properties.serverJwt}")
+            .header("Authorization", "Bearer ${keyManager.getJwtText()}")
             .contentType(MediaType.APPLICATION_JSON)
             .accept(MediaType.APPLICATION_JSON)
             .body(payload)
@@ -194,7 +199,7 @@ class LicenseController(
             hostId
         )
 
-        licensing.licenseManager.setHostName("Test")
+        licensing.licenseManager.setHostName("TEST-" + Instant.now().toString())
         licensing.licenseManager.setHostType("FLX_CLIENT")
 
         licensing.use { licensing ->
@@ -206,6 +211,7 @@ class LicenseController(
     fun postLicense(
         @PathVariable clsid: String,
         @PathVariable hostid: String): ByteArray = withLicensing(hostid) { licensing ->
+
 
         val options = licensing.licenseManager
             .createCapabilityRequestOptions()

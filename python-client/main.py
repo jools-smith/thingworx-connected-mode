@@ -88,10 +88,10 @@ if __name__ == '__main__':
     print(response.response.headers.get("Content-Type", ""))
     print(response.response.status_code, response.text())
 
-    account_id = "00000000"
+    account_id = "REVENERA-UAT-TEST"
 
     thread_count = 16
-    test_count = 512
+    test_count = 1
 
     with ThreadPoolExecutor(max_workers=thread_count) as executor:
 

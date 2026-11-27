@@ -1,4 +1,4 @@
-package com.revenera.gcs.controllers
+package com.revenera.gcs
 
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.ExceptionHandler
@@ -9,9 +9,7 @@ import org.springframework.web.client.RestClientResponseException
 class GlobalExceptionHandler {
 
     @ExceptionHandler(RestClientResponseException::class)
-    fun handleRestClientException(
-        ex: RestClientResponseException
-    ): ResponseEntity<String> {
+    fun handleRestClientException(ex: RestClientResponseException): ResponseEntity<String> {
 
         return ResponseEntity
             .status(ex.statusCode)

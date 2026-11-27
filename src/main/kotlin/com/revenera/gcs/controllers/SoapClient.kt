@@ -1,9 +1,7 @@
 package com.revenera.gcs.controllers
 
-import org.springframework.beans.factory.annotation.Value
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
-import org.springframework.stereotype.Service
 import org.springframework.web.client.RestClient
 
 class SoapClient(
@@ -24,3 +22,4 @@ class SoapClient(
             .toEntity(String::class.java)
     }
 }
+

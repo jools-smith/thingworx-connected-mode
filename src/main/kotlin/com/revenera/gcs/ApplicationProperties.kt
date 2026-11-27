@@ -1,4 +1,4 @@
-package com.revenera.gcs.controllers
+package com.revenera.gcs
 
 import org.springframework.boot.context.properties.ConfigurationProperties
 
@@ -11,5 +11,4 @@ data class ApplicationProperties(
     val manageDeviceService: String,
     val soapAction: String,
     val accessToken: String,
-    val serverJwt: String
 )
