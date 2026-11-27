@@ -13,6 +13,7 @@ import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.*
 import org.springframework.web.client.RestClient
+import org.springframework.web.util.HtmlUtils
 import java.time.Instant
 
 @RestController
@@ -34,31 +35,37 @@ class LicenseController(
     )
 
     @GetMapping("/account/{accountId}")
-    fun getAccountDetails(@PathVariable accountId: String): Any {
+    fun getAccountDetails(
+        @PathVariable accountId: String
+    ): ResponseEntity<String> {
+
+        val safeAccountId = HtmlUtils.htmlEscape(accountId)
 
         val envelope =
             """
-            <?xml version="1.0" encoding="utf-8"?>
-            <soapenv:Envelope
-                xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/"
-                xmlns:urn="urn:v10.fne.webservices.operations.flexnet.com">
-              <soapenv:Header/>
-              <soapenv:Body>
+        <?xml version="1.0" encoding="utf-8"?>
+        <soapenv:Envelope
+            xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/"
+            xmlns:urn="urn:v10.fne.webservices.operations.flexnet.com">
+            <soapenv:Header/>
+            <soapenv:Body>
                 <urn:getAutoProvisionedServerRequest>
-                  <urn:acctName>$accountId</urn:acctName>
+                    <urn:acctName>$safeAccountId</urn:acctName>
                 </urn:getAutoProvisionedServerRequest>
-              </soapenv:Body>
-            </soapenv:Envelope>
-            """
+            </soapenv:Body>
+        </soapenv:Envelope>
+        """.trimIndent()
 
         val response = soapClient.call(
-            urlManager.soap(properties.manageDeviceService), envelope)
+            urlManager.soap(properties.manageDeviceService),
+            envelope
+        )
 
-        logger.info("Status: ${response.statusCode}")
-        logger.info("Content-Type: ${response.headers.contentType}")
+        logger.info("Status: {}", response.statusCode)
+        logger.info("Content-Type: {}", response.headers.contentType)
 
         return ResponseEntity
-            .ok()
+            .status(response.statusCode)
             .contentType(MediaType.APPLICATION_XML)
             .body(response.body)
     }
@@ -96,11 +103,6 @@ class LicenseController(
 
         authorizeServer(clsid)
 
-        val payload = ClsAuthorizationRequest(
-            user = properties.serverUsername,
-            password = properties.serverPassword
-        )
-
         val client = RestClient.create(urlManager.cmapi(clsid))
 
         val response = client.get()
@@ -123,7 +125,7 @@ class LicenseController(
     }
 
     @GetMapping("/server/{clsid}/hostid/{hostid}")
-    fun previewFeatures(@PathVariable clsid: String, @PathVariable hostid: String): Any {
+    fun previewFeatures(@PathVariable clsid: String, @PathVariable hostid: String) : ResponseEntity<PreviewResponse> {
 
         val payload = PreviewRequest(
             hostId = HostId(
@@ -135,8 +137,10 @@ class LicenseController(
 
         val response = client.post()
             .uri("/preview_request")
-//            .header("Authorization", "Bearer ${properties.serverJwt}")
-            .header("Authorization", "Bearer ${keyManager.getJwtText()}")
+            .header(
+                "Authorization",
+                "Bearer ${keyManager.getJwtText().trim()}"
+            )
             .contentType(MediaType.APPLICATION_JSON)
             .accept(MediaType.APPLICATION_JSON)
             .body(payload)
@@ -147,9 +151,9 @@ class LicenseController(
         logger.info("Response: {}", response.body)
 
         return ResponseEntity
-            .ok()
+            .status(response.statusCode)
             .contentType(MediaType.APPLICATION_JSON)
-            .body(response)
+            .body(response.body)
     }
 
     @PostMapping("/server/{clsid}/hostid/{hostid}")
@@ -231,6 +235,33 @@ class LicenseController(
 
         /** test FNE version... */
         licensing.version
+    }
+
+    @PostMapping("/server/{clsid}")
+    fun loadPublicKey(@PathVariable clsid: String): ResponseEntity<Any> {
+
+        logger.debug("Loading public key")
+
+        authorizeServer(clsid)
+
+        val client = RestClient.create(urlManager.cmapi(clsid))
+
+        val response = client.post()
+            .uri("/rest_licensing_keys")
+            .header(
+                "Authorization",
+                "Bearer ${authorization.token}"
+            )
+            .contentType(MediaType.APPLICATION_OCTET_STREAM)
+            .accept(MediaType.ALL)
+            .body(keyManager.getPublicKeyDer())
+            .retrieve()
+            .toEntity(Any::class.java)
+
+        return ResponseEntity
+            .status(response.statusCode)
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(response.body)
     }
 
     @PostConstruct
