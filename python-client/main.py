@@ -22,7 +22,7 @@ def caption(text):
     print("-" * len(text))
     print()
 
-def get_account_id(client:Client, account_id:str) -> str:
+def get_server_id(client:Client, account_id:str) -> str:
     response = client.get_account_server(account_id)
     response.assert_ok()
     server = response.xml_stripped()
@@ -32,7 +32,7 @@ def get_features(client:Client, server_id:str, host_id:str) -> list[dict[str, st
     response = client.get_features(server_id, host_id)
     response.assert_ok()
 
-    features = response.json_content()["body"]["features"]
+    features = response.json_content()["features"]
     payload = [
         {
             "name": feature["name"],
@@ -51,7 +51,7 @@ def run_test(client:Client, account_id:str):
             for i in range(0, 32, 4)
     ).upper()
 
-    server_id = get_account_id(client, account_id)
+    server_id = get_server_id(client, account_id)
 
     payload = get_features(client, server_id, host_id)
 
@@ -90,7 +90,7 @@ if __name__ == '__main__':
 
     account_id = "REVENERA-UAT-TEST"
 
-    thread_count = 16
+    thread_count = 32
     test_count = 1
 
     with ThreadPoolExecutor(max_workers=thread_count) as executor:
