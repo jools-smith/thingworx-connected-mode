@@ -59,10 +59,23 @@ class Client:
 
         return ClientResponse(response)
 
-    def get_features(self, server_id:str, host_id:str) -> ClientResponse:
+    def get_preview_features(self, server_id:str, host_id:str) -> ClientResponse:
 
         response = requests.get(
             f'{self.get_host()}/thingworx/server/{server_id}/hostid/{host_id}',
+            headers={
+                "Accept": "application/json"
+            },
+            timeout=30
+        )
+
+        response.raise_for_status()
+
+        return ClientResponse(response)
+
+    def get_features(self, server_id: str, host_id: str) -> ClientResponse:
+        response = requests.get(
+            f'{self.get_host()}/thingworx/server/{server_id}/features',
             headers={
                 "Accept": "application/json"
             },

@@ -1,5 +1,6 @@
 # This is a sample Python script.
 import threading
+import time
 import uuid
 from asyncio import streams
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -32,20 +33,23 @@ def get_features(client:Client, server_id:str, host_id:str) -> list[dict[str, st
     response = client.get_features(server_id, host_id)
     response.assert_ok()
 
-    features = response.json_content()["features"]
+    features = response.json_content()
     payload = [
         {
-            "name": feature["name"],
-            "version": feature["version"],
-            "count": "1" if feature["count"] == "unlimited" else feature["count"],
+            "name": feature["featureName"],
+            "version": feature["featureVersion"],
+            "count": "1" if feature["featureCount"] == "unlimited" else feature["featureCount"],
         }
         for feature in features
-        if feature["name"] != "null"
+        if feature["featureName"] != "null"
     ]
+    # print(payload)
     return payload
 
 
 def run_test(client:Client, account_id:str):
+    start = time.perf_counter()
+
     host_id = "-".join(
         str(uuid.uuid4()).replace("-", "")[i:i + 4]
             for i in range(0, 32, 4)
@@ -64,7 +68,7 @@ def run_test(client:Client, account_id:str):
     with open(f'{host_id}.bin', "wb") as file:
         file.write(response.raw_content())
 
-    return host_id, threading.current_thread()
+    return host_id, threading.current_thread(), f"{time.perf_counter() - start:.3f}"
 
 # Press the green button in the gutter to run the script.
 if __name__ == '__main__':
@@ -90,8 +94,8 @@ if __name__ == '__main__':
 
     account_id = "REVENERA-UAT-TEST"
 
-    thread_count = 32
-    test_count = 1
+    thread_count = 8
+    test_count = 1 #1024 * 1024
 
     with ThreadPoolExecutor(max_workers=thread_count) as executor:
 
@@ -102,11 +106,11 @@ if __name__ == '__main__':
 
         for completed, future in enumerate(as_completed(futures), start=1):
             try:
-                host_id, thread = future.result()
+                host_id, thread, duration  = future.result()
 
                 print(
                     f"[{completed}/{len(futures)}] "
-                    f"{host_id} {thread.name}",
+                    f"{host_id} {thread.name} {duration}",
                     flush=True
                 )
 
