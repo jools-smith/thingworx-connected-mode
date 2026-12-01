@@ -3,11 +3,14 @@ package com.revenera.gcs.controllers
 import IdentityClient
 import com.flexnet.licensing.client.ILicensing
 import com.flexnet.licensing.client.LicensingFactory
+import com.flexnet.lm.SharedConstants
 import com.flexnet.lm.net.Comm
 import com.revenera.gcs.ApplicationProperties
+import com.revenera.gcs.TtlCache
 import com.revenera.gcs.controllers.model.*
 import jakarta.annotation.PostConstruct
 import jakarta.annotation.PreDestroy
+import jakarta.servlet.http.HttpServletRequest
 import org.slf4j.LoggerFactory
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
@@ -15,12 +18,19 @@ import org.springframework.web.bind.annotation.*
 import org.springframework.web.client.RestClient
 import org.springframework.web.util.HtmlUtils
 import java.time.Instant
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.days
 
 @RestController
 @RequestMapping("/thingworx")
 class LicenseController(
     private val properties: ApplicationProperties,
-    private val keyManager: KeyManager) {
+    private val keyManager: KeyManager,
+    private val cache: TtlCache) {
+    companion object {
+        val borrowDuration: Duration = 30.days
+    }
+
     private val logger = LoggerFactory.getLogger(LicenseController::class.java)
 
     private var authorization: ClsAuthorizationResponse = ClsAuthorizationResponse.MIN
@@ -34,10 +44,7 @@ class LicenseController(
         properties.producer
     )
 
-    @GetMapping("/account/{accountId}")
-    fun getAccountDetails(
-        @PathVariable accountId: String
-    ): ResponseEntity<String> {
+    private fun _getAccountDetails(@PathVariable accountId: String): ResponseEntity<String> {
 
         val safeAccountId = HtmlUtils.htmlEscape(accountId)
 
@@ -98,8 +105,7 @@ class LicenseController(
         }
     }
 
-    @GetMapping("/server/{clsid}/features")
-    fun getFeatures(@PathVariable clsid: String): ResponseEntity<Any> {
+    fun _getFeatures(@PathVariable clsid: String): ResponseEntity<Any> {
 
         authorizeServer(clsid)
 
@@ -124,8 +130,8 @@ class LicenseController(
             .body(response.body)
     }
 
-    @GetMapping("/server/{clsid}/hostid/{hostid}")
-    fun previewFeatures(@PathVariable clsid: String, @PathVariable hostid: String) : ResponseEntity<PreviewResponse> {
+
+    fun _previewFeatures(@PathVariable clsid: String, @PathVariable hostid: String) : ResponseEntity<PreviewResponse> {
 
         val payload = PreviewRequest(
             hostId = HostId(
@@ -164,7 +170,7 @@ class LicenseController(
 
         val payload = ActivationRequest(
             hostId = HostId(
-                value = hostid
+                value = hostid, // == STRING by default
             ),
             borrowInterval = "30d",
             incremental = false,
@@ -212,16 +218,22 @@ class LicenseController(
     }
 
     @PostMapping("/server/{clsid}/hostid/{hostid}/license")
-    fun postLicense(
+    fun generateCapabilityResponse(
         @PathVariable clsid: String,
-        @PathVariable hostid: String): ByteArray = withLicensing(hostid) { licensing ->
-
+        @PathVariable hostid: String,
+        request: HttpServletRequest): ByteArray = withLicensing(hostid) { licensing ->
 
         val options = licensing.licenseManager
             .createCapabilityRequestOptions()
             .apply {
                 /** get what has already been borrowed by CMAPI */
                 setIncremental(true)
+                /** looks like only seconds work */
+                setBorrowInterval(borrowDuration.inWholeSeconds)
+                setBorrowUnits(SharedConstants.ExpirationUnits.DAY)
+                /** just for info */
+                setAcquisitionId(request.requestedSessionId)
+                setCorrelationId(licensing.licenseManager.correlationId)
             }
 
         val request = licensing.licenseManager
@@ -231,8 +243,7 @@ class LicenseController(
     }
 
     @GetMapping("/version")
-    fun getLicense(): Any = withLicensing("test") { licensing ->
-
+    fun getToolkitVersion(): Any = withLicensing("test") { licensing ->
         /** test FNE version... */
         licensing.version
     }
@@ -264,9 +275,28 @@ class LicenseController(
             .body(response.body)
     }
 
+    /** REST **/
+    @GetMapping("/account/{accountId}")
+    fun getAccountDetails(@PathVariable accountId: String, request: HttpServletRequest): ResponseEntity<String> =
+        cache.get(request.requestURI) {
+            _getAccountDetails(accountId)
+        }
+
+    @GetMapping("/server/{clsid}/features")
+    fun getFeatures(@PathVariable clsid: String, request: HttpServletRequest): ResponseEntity<Any>  =
+        cache.get(request.requestURI) {
+            _getFeatures(clsid)
+        }
+
+    @GetMapping("/server/{clsid}/hostid/{hostid}")
+    fun previewFeatures(@PathVariable clsid: String, @PathVariable hostid: String, request: HttpServletRequest) : ResponseEntity<PreviewResponse>  =
+        cache.get(request.requestURI) {
+            _previewFeatures(clsid, hostid)
+        }
+
     @PostConstruct
     fun postConstruct() {
-        logger.info("Starting ${LicenseController::class.java}")
+        logger.info("Starting: ${this.javaClass.simpleName}")
         logger.info("Token: ${soapClient.accessToken}")
         logger.info("Soap Action: ${soapClient.soapAction}")
         logger.info("MDS: ${properties.manageDeviceService}")
@@ -275,6 +305,6 @@ class LicenseController(
 
     @PreDestroy
     fun preDestroy() {
-        logger.info("Stopping ${LicenseController::class.java}")
+        logger.info("Stopping: ${this.javaClass.simpleName}")
     }
 }
